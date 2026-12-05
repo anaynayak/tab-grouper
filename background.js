@@ -19,9 +19,12 @@ chrome.action.onClicked.addListener(async (active) => {
     byDomain.get(d).push(t.id);
   }
 
+  // Merge every tab into this window, even single-tab domains.
+  await chrome.tabs.move(tabs.map((t) => t.id), { windowId: win.id, index: -1 });
+
+  // Domains with a single tab stay ungrouped.
   for (const [d, tabIds] of [...byDomain].sort(([a], [b]) => a.localeCompare(b))) {
-    // Moving first pulls tabs from other windows; group() then collects them.
-    await chrome.tabs.move(tabIds, { windowId: win.id, index: -1 });
+    if (tabIds.length < 2) continue;
     const groupId = await chrome.tabs.group({ tabIds, createProperties: { windowId: win.id } });
     await chrome.tabGroups.update(groupId, { title: d });
   }
