@@ -1,62 +1,123 @@
+importScripts('settings.js');
+
+const COLORS = ['blue', 'cyan', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'grey'];
+
 const domain = (url) => {
   try { return new URL(url).hostname.replace(/^www\./, '') || 'other'; }
   catch { return 'other'; }
 };
 
-chrome.action.onClicked.addListener(async (active) => {
+// Stable colour per domain so a group looks the same on every run.
+const colorFor = (d) => {
+  let h = 0;
+  for (const c of d) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return COLORS[h % COLORS.length];
+};
+
+const urlOf = (t) => t.url || t.pendingUrl || '';
+
+async function groupTabs(active) {
+  const s = await getSettings();
+  const ignored = s.ignored.split('\n').map((l) => l.trim().toLowerCase().replace(/^www\./, '')).filter(Boolean);
+  const isIgnored = (t) => { const d = domain(urlOf(t)); return ignored.some((i) => d === i || d.endsWith('.' + i)); };
+
   const win = await chrome.windows.get(active.windowId);
   // Incognito and normal windows cannot share tabs, so only merge matching ones.
   const wins = (await chrome.windows.getAll({ windowTypes: ['normal'] }))
-    .filter((w) => w.incognito === win.incognito);
+    .filter((w) => w.incognito === win.incognito && (s.mergeWindows || w.id === win.id));
   const ids = new Set(wins.map((w) => w.id));
   // Pinned tabs cannot be grouped; leave them where they are.
-  const all = (await chrome.tabs.query({})).filter((t) => ids.has(t.windowId) && !t.pinned);
+  const all = (await chrome.tabs.query({})).filter((t) => ids.has(t.windowId) && !t.pinned && !isIgnored(t));
 
-  // Close exact-URL duplicates, keeping the active tab, else a loaded one, else the first.
-  // shortcut: exact string match (fragment and query differences count as distinct), normalise if needed.
-  const rank = (t) => (t.active ? 2 : t.discarded || t.status === 'unloaded' ? 0 : 1);
-  const keep = new Map();
-  for (const t of all) {
-    const u = t.url || t.pendingUrl;
-    if (!u) continue;
-    if (!keep.has(u) || rank(t) > rank(keep.get(u))) keep.set(u, t);
+  let tabs = all;
+  if (s.closeDuplicates) {
+    // Keep the active tab, else a loaded one, else the first.
+    const key = (t) => (s.duplicatesIgnoreHash ? urlOf(t).split('#')[0] : urlOf(t));
+    const rank = (t) => (t.active ? 2 : t.discarded || t.status === 'unloaded' ? 0 : 1);
+    const keep = new Map();
+    for (const t of all) {
+      if (!urlOf(t)) continue;
+      const k = key(t);
+      if (!keep.has(k) || rank(t) > rank(keep.get(k))) keep.set(k, t);
+    }
+    const dupes = all.filter((t) => urlOf(t) && keep.get(key(t)) !== t);
+    if (dupes.length) await chrome.tabs.remove(dupes.map((t) => t.id));
+    const gone = new Set(dupes.map((t) => t.id));
+    tabs = all.filter((t) => !gone.has(t.id));
   }
-  const dupes = all.filter((t) => (t.url || t.pendingUrl) && keep.get(t.url || t.pendingUrl) !== t);
-  if (dupes.length) await chrome.tabs.remove(dupes.map((t) => t.id));
-  const gone = new Set(dupes.map((t) => t.id));
-  const tabs = all.filter((t) => !gone.has(t.id));
 
   const byDomain = new Map();
   for (const t of tabs) {
-    const d = domain(t.url || t.pendingUrl || '');
+    const d = domain(urlOf(t));
     if (!byDomain.has(d)) byDomain.set(d, []);
     byDomain.get(d).push(t);
   }
 
-  // Domains with a single tab are pooled into one "Misc" group, placed last.
   // Domains sort alphabetically; tabs within a domain sort by URL.
-  const misc = [];
   const sorted = [...byDomain]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([d, ts]) => [d, ts.sort((a, b) => (a.url || '').localeCompare(b.url || '')).map((t) => t.id)]);
+  const small = (ids) => ids.length < s.minTabs;
 
-  // Merge every tab into this window in final order, even single-tab domains.
-  const order = [...sorted.filter(([, ids]) => ids.length > 1), ...sorted.filter(([, ids]) => ids.length < 2)];
-  await chrome.tabs.move(order.flatMap(([, ids]) => ids), { windowId: win.id, index: -1 });
+  // Merge every tab into this window in final order; small domains (Misc) go last.
+  const order = [...sorted.filter(([, i]) => !small(i)), ...sorted.filter(([, i]) => small(i))];
+  if (order.length) await chrome.tabs.move(order.flatMap(([, i]) => i), { windowId: win.id, index: -1 });
 
   const group = async (tabIds, title) => {
     const groupId = await chrome.tabs.group({ tabIds, createProperties: { windowId: win.id } });
-    await chrome.tabGroups.update(groupId, { title });
+    await chrome.tabGroups.update(groupId, {
+      title,
+      collapsed: s.collapse,
+      ...(s.colorize && { color: colorFor(title) }),
+    });
   };
+  const misc = [];
   for (const [d, tabIds] of sorted) {
-    if (tabIds.length < 2) misc.push(...tabIds);
+    if (small(tabIds)) misc.push(...tabIds);
     else await group(tabIds, d);
   }
-  if (misc.length) await group(misc, 'Misc');
+  // A lone leftover tab is not worth a group of its own.
+  if (s.useMisc && misc.length > 1) await group(misc, s.miscName || 'Misc');
 
   for (const w of wins) {
     if (w.id !== win.id && !(await chrome.tabs.query({ windowId: w.id })).length) {
       chrome.windows.remove(w.id).catch(() => {});
     }
+  }
+}
+
+// Brief badge so a click always gives feedback, including on failure.
+async function flash(text, color) {
+  await chrome.action.setBadgeBackgroundColor({ color });
+  await chrome.action.setBadgeText({ text });
+  setTimeout(() => chrome.action.setBadgeText({ text: '' }), 2000);
+}
+
+let busy = false; // double clicks would interleave moves and groups
+chrome.action.onClicked.addListener(async (tab) => {
+  if (busy) return;
+  busy = true;
+  try { await groupTabs(tab); await flash('OK', '#188038'); }
+  catch (e) { console.error(e); await flash('ERR', '#d93025'); }
+  finally { busy = false; }
+});
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.contextMenus.create({ id: 'ungroup', title: 'Ungroup all tabs in this window', contexts: ['action'] });
+});
+
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId !== 'ungroup') return;
+  const tabs = await chrome.tabs.query({ windowId: tab.windowId });
+  const grouped = tabs.filter((t) => t.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE).map((t) => t.id);
+  if (grouped.length) await chrome.tabs.ungroup(grouped);
+});
+
+chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+  if (!(await getSettings()).accordion) return;
+  const { groupId } = await chrome.tabs.get(tabId);
+  if (groupId === chrome.tabGroups.TAB_GROUP_ID_NONE) return;
+  for (const g of await chrome.tabGroups.query({ windowId, collapsed: false })) {
+    if (g.id !== groupId) chrome.tabGroups.update(g.id, { collapsed: true }).catch(() => {});
   }
 });
