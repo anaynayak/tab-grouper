@@ -1,4 +1,4 @@
-importScripts('settings.js');
+importScripts('settings.js', 'cluster.js');
 
 const COLORS = ['blue', 'cyan', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'grey'];
 
@@ -84,8 +84,15 @@ async function groupTabs(active) {
     else await group(tabIds, d);
   }
   // A lone leftover tab is not worth a group of its own.
+  let rest = misc;
+  if (s.cluster && misc.length > 1) {
+    const byId = new Map(tabs.map((t) => [t.id, t]));
+    const found = clusterTabs(misc.map((id) => byId.get(id)), s.clusterThreshold);
+    for (const c of found.clusters) await group(c.tabs.map((t) => t.id), c.name);
+    rest = found.rest.map((t) => t.id);
+  }
   // Past the cap, extra tabs stay loose at the end rather than bloating Misc.
-  const inMisc = s.miscMax > 0 ? misc.slice(0, s.miscMax) : misc;
+  const inMisc = s.miscMax > 0 ? rest.slice(0, s.miscMax) : rest;
   if (s.useMisc && inMisc.length > 1) await group(inMisc, s.miscName || 'Misc');
 
   for (const w of wins) {
