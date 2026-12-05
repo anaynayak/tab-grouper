@@ -1,0 +1,21 @@
+name: build
+on: [push, workflow_dispatch]
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node cluster.test.js
+      - name: Stage extension files
+        run: |
+          mkdir dist
+          cp -r manifest.json settings.js background.js cluster.js options.js options.html icons dist/
+      # Files go in unzipped: the downloaded artifact is itself the extension zip, with manifest.json at its root.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tab-grouper-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
