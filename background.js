@@ -87,7 +87,7 @@ async function groupTabs(active) {
   let rest = misc;
   if (s.cluster && misc.length > 1) {
     const byId = new Map(tabs.map((t) => [t.id, t]));
-    const found = clusterTabs(misc.map((id) => byId.get(id)), s.clusterThreshold);
+    const found = clusterUntil(misc.map((id) => byId.get(id)), s.clusterThreshold, s.miscMax);
     for (const c of found.clusters) await group(c.tabs.map((t) => t.id), '~ ' + c.name);
     rest = found.rest.map((t) => t.id);
   }

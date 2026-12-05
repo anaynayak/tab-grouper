@@ -53,4 +53,16 @@ function clusterTabs(tabs, threshold = 0.25) {
   return { clusters, rest };
 }
 
-if (typeof module !== 'undefined') module.exports = { clusterTabs };
+// Cluster the leftovers again at ever looser similarity until at most `max` remain (0 = one pass).
+function clusterUntil(tabs, threshold, max) {
+  const MIN = 0.05, clusters = [];
+  let rest = tabs;
+  for (let th = threshold; ; th = Math.max(MIN, th - 0.05)) {
+    const r = clusterTabs(rest, th);
+    clusters.push(...r.clusters);
+    rest = r.rest;
+    if (!max || rest.length <= max || th <= MIN) return { clusters, rest };
+  }
+}
+
+if (typeof module !== 'undefined') module.exports = { clusterTabs, clusterUntil };
