@@ -9,8 +9,8 @@ getSettings().then((s) => {
 for (const e of els) {
   e.addEventListener('change', async () => {
     await chrome.storage.sync.set({ [e.id]: val(e) });
-    status.textContent = 'Saved';
+    status.classList.add('on');
     clearTimeout(timer);
-    timer = setTimeout(() => (status.textContent = ''), 1500);
+    timer = setTimeout(() => status.classList.remove('on'), 1500);
   });
 }
