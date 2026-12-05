@@ -10,7 +10,21 @@ chrome.action.onClicked.addListener(async (active) => {
     .filter((w) => w.incognito === win.incognito);
   const ids = new Set(wins.map((w) => w.id));
   // Pinned tabs cannot be grouped; leave them where they are.
-  const tabs = (await chrome.tabs.query({})).filter((t) => ids.has(t.windowId) && !t.pinned);
+  const all = (await chrome.tabs.query({})).filter((t) => ids.has(t.windowId) && !t.pinned);
+
+  // Close exact-URL duplicates, keeping the active tab, else a loaded one, else the first.
+  // shortcut: exact string match (fragment and query differences count as distinct), normalise if needed.
+  const rank = (t) => (t.active ? 2 : t.discarded || t.status === 'unloaded' ? 0 : 1);
+  const keep = new Map();
+  for (const t of all) {
+    const u = t.url || t.pendingUrl;
+    if (!u) continue;
+    if (!keep.has(u) || rank(t) > rank(keep.get(u))) keep.set(u, t);
+  }
+  const dupes = all.filter((t) => (t.url || t.pendingUrl) && keep.get(t.url || t.pendingUrl) !== t);
+  if (dupes.length) await chrome.tabs.remove(dupes.map((t) => t.id));
+  const gone = new Set(dupes.map((t) => t.id));
+  const tabs = all.filter((t) => !gone.has(t.id));
 
   const byDomain = new Map();
   for (const t of tabs) {
