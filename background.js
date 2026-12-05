@@ -22,12 +22,18 @@ chrome.action.onClicked.addListener(async (active) => {
   // Merge every tab into this window, even single-tab domains.
   await chrome.tabs.move(tabs.map((t) => t.id), { windowId: win.id, index: -1 });
 
-  // Domains with a single tab stay ungrouped.
-  for (const [d, tabIds] of [...byDomain].sort(([a], [b]) => a.localeCompare(b))) {
-    if (tabIds.length < 2) continue;
+  // Domains with a single tab are pooled into one "Misc" group, placed last.
+  const misc = [];
+  const sorted = [...byDomain].sort(([a], [b]) => a.localeCompare(b));
+  const group = async (tabIds, title) => {
     const groupId = await chrome.tabs.group({ tabIds, createProperties: { windowId: win.id } });
-    await chrome.tabGroups.update(groupId, { title: d });
+    await chrome.tabGroups.update(groupId, { title });
+  };
+  for (const [d, tabIds] of sorted) {
+    if (tabIds.length < 2) misc.push(...tabIds);
+    else await group(tabIds, d);
   }
+  if (misc.length) await group(misc, 'Misc');
 
   for (const w of wins) {
     if (w.id !== win.id && !(await chrome.tabs.query({ windowId: w.id })).length) {
