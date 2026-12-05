@@ -7,7 +7,6 @@ const DEFAULTS = {
   minTabs: 2, // domains with fewer tabs go to the Misc group
   useMisc: true,
   miscName: 'Misc',
-  miscMax: 0, // 0 = no limit; extra small-domain tabs stay ungrouped
   cluster: false, // split leftover tabs into topic groups
   clusterThreshold: 0.25, // 0-1, lower = bigger clusters
   colorize: true,

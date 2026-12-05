@@ -91,9 +91,7 @@ async function groupTabs(active) {
     for (const c of found.clusters) await group(c.tabs.map((t) => t.id), '✨ ' + c.name);
     rest = found.rest.map((t) => t.id);
   }
-  // Past the cap, extra tabs stay loose at the end rather than bloating Misc.
-  const inMisc = s.miscMax > 0 ? rest.slice(0, s.miscMax) : rest;
-  if (s.useMisc && inMisc.length > 1) await group(inMisc, s.miscName || 'Misc');
+  if (s.useMisc && rest.length > 1) await group(rest, s.miscName || 'Misc');
 
   for (const w of wins) {
     if (w.id !== win.id && !(await chrome.tabs.query({ windowId: w.id })).length) {
