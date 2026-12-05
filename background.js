@@ -16,15 +16,20 @@ chrome.action.onClicked.addListener(async (active) => {
   for (const t of tabs) {
     const d = domain(t.url || t.pendingUrl || '');
     if (!byDomain.has(d)) byDomain.set(d, []);
-    byDomain.get(d).push(t.id);
+    byDomain.get(d).push(t);
   }
 
-  // Merge every tab into this window, even single-tab domains.
-  await chrome.tabs.move(tabs.map((t) => t.id), { windowId: win.id, index: -1 });
-
   // Domains with a single tab are pooled into one "Misc" group, placed last.
+  // Domains sort alphabetically; tabs within a domain sort by URL.
   const misc = [];
-  const sorted = [...byDomain].sort(([a], [b]) => a.localeCompare(b));
+  const sorted = [...byDomain]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([d, ts]) => [d, ts.sort((a, b) => (a.url || '').localeCompare(b.url || '')).map((t) => t.id)]);
+
+  // Merge every tab into this window in final order, even single-tab domains.
+  const order = [...sorted.filter(([, ids]) => ids.length > 1), ...sorted.filter(([, ids]) => ids.length < 2)];
+  await chrome.tabs.move(order.flatMap(([, ids]) => ids), { windowId: win.id, index: -1 });
+
   const group = async (tabIds, title) => {
     const groupId = await chrome.tabs.group({ tabIds, createProperties: { windowId: win.id } });
     await chrome.tabGroups.update(groupId, { title });
