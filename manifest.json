@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Grouper",
+  "version": "1.0",
+  "description": "One click: merge all windows into this one and group tabs by domain.",
+  "permissions": ["tabs", "tabGroups"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Group tabs by domain" }
+}
