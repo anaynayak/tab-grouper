@@ -3,6 +3,7 @@ const DEFAULTS = {
   mergeWindows: true,
   closeDuplicates: false, // destructive, so opt-in
   duplicatesIgnoreHash: true,
+  mainDomain: false, // group subdomains under their main site
   minTabs: 2, // domains with fewer tabs go to the Misc group
   useMisc: true,
   miscName: 'Misc',

@@ -2,9 +2,16 @@ importScripts('settings.js');
 
 const COLORS = ['blue', 'cyan', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'grey'];
 
-const domain = (url) => {
-  try { return new URL(url).hostname.replace(/^www\./, '') || 'other'; }
-  catch { return 'other'; }
+const SLD = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac']);
+
+// shortcut: no public-suffix list; handles co.uk-style suffixes via SLD above, upgrade if odd TLDs misgroup.
+const domain = (url, main = false) => {
+  try {
+    const h = new URL(url).hostname.replace(/^www\./, '') || 'other';
+    if (!main || /^[\d.]+$/.test(h) || h.includes(':')) return h;
+    const p = h.split('.');
+    return p.slice(p.length > 2 && p.at(-2).length <= 3 && SLD.has(p.at(-2)) ? -3 : -2).join('.');
+  } catch { return 'other'; }
 };
 
 // Stable colour per domain so a group looks the same on every run.
@@ -48,7 +55,7 @@ async function groupTabs(active) {
 
   const byDomain = new Map();
   for (const t of tabs) {
-    const d = domain(urlOf(t));
+    const d = domain(urlOf(t), s.mainDomain);
     if (!byDomain.has(d)) byDomain.set(d, []);
     byDomain.get(d).push(t);
   }
