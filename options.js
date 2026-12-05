@@ -1,0 +1,16 @@
+const els = [...document.querySelectorAll('[id]:not(#status)')];
+const val = (e) => (e.type === 'checkbox' ? e.checked : e.type === 'number' ? Math.max(2, +e.value || 2) : e.value);
+let timer;
+
+getSettings().then((s) => {
+  for (const e of els) e.type === 'checkbox' ? (e.checked = s[e.id]) : (e.value = s[e.id]);
+});
+
+for (const e of els) {
+  e.addEventListener('change', async () => {
+    await chrome.storage.sync.set({ [e.id]: val(e) });
+    status.textContent = 'Saved';
+    clearTimeout(timer);
+    timer = setTimeout(() => (status.textContent = ''), 1500);
+  });
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Tab Grouper options</title>
+<style>
+  body { font: 14px system-ui, sans-serif; max-width: 480px; margin: 16px; }
+  label { display: block; margin: 10px 0; }
+  .sub { margin-left: 22px; }
+  textarea { width: 100%; height: 80px; }
+  small { color: #666; display: block; }
+  #status { color: #188038; height: 1em; }
+</style>
+<h2>Tab Grouper</h2>
+<label><input type="checkbox" id="mergeWindows"> Merge all windows into the current one</label>
+<label><input type="checkbox" id="closeDuplicates"> Close duplicate tabs
+  <small>Keeps the active tab, else a loaded one. Off by default.</small></label>
+<label class="sub"><input type="checkbox" id="duplicatesIgnoreHash"> Treat URLs that differ only by #fragment as duplicates</label>
+<label>Minimum tabs for a domain to get its own group
+  <input type="number" id="minTabs" min="2" max="20" style="width:4em"></label>
+<label><input type="checkbox" id="useMisc"> Pool smaller domains into one group</label>
+<label class="sub">Name <input id="miscName" maxlength="30"></label>
+<label><input type="checkbox" id="colorize"> Colour groups by domain</label>
+<label><input type="checkbox" id="collapse"> Collapse groups after grouping</label>
+<label class="sub"><input type="checkbox" id="accordion"> Keep them collapsed: opening a group collapses the others</label>
+<label>Ignored domains (one per line; their tabs are left untouched)
+  <textarea id="ignored" placeholder="mail.google.com&#10;youtube.com"></textarea></label>
+<div id="status"></div>
+<script src="settings.js"></script>
+<script src="options.js"></script>
