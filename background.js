@@ -84,7 +84,9 @@ async function groupTabs(active) {
     else await group(tabIds, d);
   }
   // A lone leftover tab is not worth a group of its own.
-  if (s.useMisc && misc.length > 1) await group(misc, s.miscName || 'Misc');
+  // Past the cap, extra tabs stay loose at the end rather than bloating Misc.
+  const inMisc = s.miscMax > 0 ? misc.slice(0, s.miscMax) : misc;
+  if (s.useMisc && inMisc.length > 1) await group(inMisc, s.miscName || 'Misc');
 
   for (const w of wins) {
     if (w.id !== win.id && !(await chrome.tabs.query({ windowId: w.id })).length) {

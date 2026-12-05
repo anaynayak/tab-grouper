@@ -1,5 +1,5 @@
 const els = [...document.querySelectorAll('[id]:not(#status)')];
-const val = (e) => (e.type === 'checkbox' ? e.checked : e.type === 'number' ? Math.max(2, +e.value || 2) : e.value);
+const val = (e) => (e.type === 'checkbox' ? e.checked : e.type === 'number' ? Math.max(+e.min, +e.value || +e.min) : e.value);
 let timer;
 
 getSettings().then((s) => {
