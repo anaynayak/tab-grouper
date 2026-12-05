@@ -23,6 +23,18 @@ const colorFor = (d) => {
 
 const urlOf = (t) => t.url || t.pendingUrl || '';
 
+// Local MiniLM via an offscreen page; closed again afterwards to free its memory.
+async function embed(texts) {
+  if (!(await chrome.offscreen.hasDocument())) {
+    await chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['WORKERS'], justification: 'Run a bundled ML model locally to cluster tabs by topic' });
+  }
+  try {
+    const r = await chrome.runtime.sendMessage({ type: 'tg-embed', texts });
+    if (!r || r.error) throw new Error(r?.error || 'no response from offscreen page');
+    return r.vectors;
+  } finally { await chrome.offscreen.closeDocument().catch(() => {}); }
+}
+
 async function groupTabs(active) {
   const s = await getSettings();
   const ignored = s.ignored.split('\n').map((l) => l.trim().toLowerCase().replace(/^www\./, '')).filter(Boolean);
@@ -87,7 +99,14 @@ async function groupTabs(active) {
   let rest = misc;
   if (s.cluster && misc.length > 1) {
     const byId = new Map(tabs.map((t) => [t.id, t]));
-    const found = clusterTabs(misc.map((id) => byId.get(id)), s.clusterThreshold);
+    const list = misc.map((id) => byId.get(id));
+    let vectors = null;
+    if (s.semantic) {
+      // Falls back to word matching if the model files are missing (see scripts/fetch-semantic.sh).
+      try { vectors = await embed(list.map((t) => `${t.title || ''} - ${domain(urlOf(t))}`)); }
+      catch (e) { console.error('semantic clustering unavailable', e); }
+    }
+    const found = clusterTabs(list, vectors ? s.semanticThreshold : s.clusterThreshold, vectors);
     for (const c of found.clusters) await group(c.tabs.map((t) => t.id), '✨ ' + c.name);
     rest = found.rest.map((t) => t.id);
   }

@@ -41,6 +41,8 @@
 <label class="row sub"><span>Max tabs in it (0 = no limit)</span><input type="number" id="miscMax" min="0" max="100"></label>
 <label class="row"><span>Cluster leftover tabs by topic<small>Groups tabs from different sites that share title and URL words.</small></span><input type="checkbox" id="cluster"></label>
 <label class="row sub"><span>Similarity (0.05 loose - 0.9 strict)</span><input type="number" id="clusterThreshold" min="0.05" max="0.9" step="0.05"></label>
+<label class="row sub"><span>Use semantic model (slower)<small>Bundled MiniLM, runs locally. Needs scripts/fetch-semantic.sh run before packaging.</small></span><input type="checkbox" id="semantic"></label>
+<label class="row sub"><span>Semantic similarity (0.05 loose - 0.9 strict)</span><input type="number" id="semanticThreshold" min="0.05" max="0.9" step="0.05"></label>
 <label class="row"><span>Colour groups by domain</span><input type="checkbox" id="colorize"></label>
 <label class="row"><span>Collapse groups after grouping</span><input type="checkbox" id="collapse"></label>
 <label class="row sub"><span>Opening a group collapses the others</span><input type="checkbox" id="accordion"></label>
