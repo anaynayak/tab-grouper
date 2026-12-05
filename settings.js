@@ -11,7 +11,7 @@ const DEFAULTS = {
   cluster: false, // split leftover tabs into topic groups
   clusterThreshold: 0.25, // 0-1, lower = bigger clusters
   semantic: false, // use the bundled ML model instead of word matching
-  semanticThreshold: 0.45,
+  semanticThreshold: 0.4,
   colorize: true,
   collapse: true,
   accordion: false, // opening a group collapses the others
