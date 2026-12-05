@@ -15,4 +15,4 @@ name groups; `storage` - save the user's options; `contextMenus` - the "Ungroup"
 Remote code: none. Data use: none collected; host the PRIVACY.md text at a public URL for the form.
 Still needed by hand: store screenshots (1280x800), a 440x280 promo tile, a developer account.
 
-Package: `zip -r tab-grouper.zip manifest.json *.js options.html offscreen.html icons vendor -x cluster.test.js`
+Package: `zip -r tab-grouper.zip manifest.json settings.js background.js cluster.js options.js options.html icons`

@@ -9,8 +9,7 @@ const tokens = (t) => {
 };
 
 // shortcut: single-link merging can chain loosely related tabs; swap for average-link if clusters sprawl.
-// `embeddings` (optional, unit vectors, one per tab) replaces the word-based similarity; words still name the clusters.
-function clusterTabs(tabs, threshold = 0.25, embeddings = null) {
+function clusterTabs(tabs, threshold = 0.25) {
   const docs = tabs.map((t) => {
     const tf = new Map();
     for (const w of tokens(t)) tf.set(w, (tf.get(w) || 0) + 1);
@@ -31,8 +30,7 @@ function clusterTabs(tabs, threshold = 0.25, embeddings = null) {
   for (let i = 0; i < tabs.length; i++) {
     for (let j = i + 1; j < tabs.length; j++) {
       let dot = 0;
-      if (embeddings) for (let k = 0; k < embeddings[i].length; k++) dot += embeddings[i][k] * embeddings[j][k];
-      else for (const [w, x] of vecs[i]) dot += x * (vecs[j].get(w) || 0);
+      for (const [w, x] of vecs[i]) dot += x * (vecs[j].get(w) || 0);
       if (dot >= threshold) parent[find(i)] = find(j);
     }
   }
