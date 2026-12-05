@@ -7,7 +7,8 @@
     "tabs",
     "tabGroups",
     "storage",
-    "contextMenus"
+    "contextMenus",
+    "offscreen"
   ],
   "background": {
     "service_worker": "background.js"
@@ -36,5 +37,8 @@
       },
       "description": "Group tabs by domain"
     }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
   }
 }
