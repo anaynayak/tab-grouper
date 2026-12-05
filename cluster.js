@@ -35,6 +35,10 @@ function clusterTabs(tabs, threshold = 0.25) {
     }
   }
 
+  // A tab opened from another one in this set is almost certainly the same task.
+  const at = new Map(tabs.map((t, i) => [t.id, i]));
+  tabs.forEach((t, i) => { if (at.has(t.openerTabId)) parent[find(i)] = find(at.get(t.openerTabId)); });
+
   const groups = new Map();
   tabs.forEach((t, i) => { const r = find(i); groups.set(r, [...(groups.get(r) || []), i]); });
   const clusters = [], rest = [];
