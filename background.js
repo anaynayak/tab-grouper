@@ -6,6 +6,7 @@ const SLD = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac']);
 
 // shortcut: no public-suffix list; handles co.uk-style suffixes via SLD above, upgrade if odd TLDs misgroup.
 const domain = (url, main = false) => {
+  if (isLocal(url)) return 'local';
   try {
     const h = new URL(url).hostname.replace(/^www\./, '') || 'other';
     if (!main || /^[\d.]+$/.test(h) || h.includes(':')) return h;

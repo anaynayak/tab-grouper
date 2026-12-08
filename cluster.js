@@ -53,4 +53,10 @@ function clusterTabs(tabs, threshold = 0.25) {
   return { clusters, rest };
 }
 
-if (typeof module !== 'undefined') module.exports = { clusterTabs };
+// Local files, loopback, private LAN ranges and .local/.localhost names share one bucket.
+const LOCAL_RE = /^(localhost|0\.0\.0\.0|127(\.\d+){3}|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2}|169\.254(\.\d+){2}|\[(::1?|f[cd][0-9a-f:]*|fe80[0-9a-f:]*)\])$|\.(local|localhost)$/i;
+function isLocal(url) {
+  try { const u = new URL(url); return u.protocol === 'file:' || LOCAL_RE.test(u.hostname); } catch { return false; }
+}
+
+if (typeof module !== 'undefined') module.exports = { clusterTabs, isLocal };
