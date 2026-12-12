@@ -2,32 +2,39 @@
 // offscreen page (background.js) and in the options page (the "Prepare model" button needs a user click).
 const LANG = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] };
 
-const SCHEMA = {
+const TOPICS_SCHEMA = {
   type: 'object',
-  properties: { topics: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, topic: { type: 'string' } }, required: ['title', 'topic'] } } },
+  properties: { topics: { type: 'array', maxItems: 8, items: { type: 'string' } } },
   required: ['topics'],
 };
 
+// Exactly one answer per tab, in order, each restricted to a topic from step 1: nothing to echo or misalign.
+const assignSchema = (topics, n) => ({
+  type: 'object',
+  properties: { tabs: { type: 'array', minItems: n, maxItems: n, items: { type: 'object', properties: { i: { type: 'integer' }, topic: { type: 'string', enum: topics } }, required: ['i', 'topic'] } } },
+  required: ['tabs'],
+});
+
 // Returns one topic label per item ('' = unassigned). items: [{title, host}].
-// The model echoes each title (small models mix up indexes); labels map back by title, in order for duplicates.
+// Two prompts: a small model fails at "pick topics and label every tab" in one go (it just listed the topics).
 async function nanoTopics(items) {
   const state = typeof LanguageModel === 'undefined' ? 'LanguageModel missing in this context' : await LanguageModel.availability(LANG);
   if (state !== 'available') throw new Error(`Gemini Nano is not ready (${state})`);
   const session = await LanguageModel.create(LANG);
   try {
-    const titles = items.map((x) => x.title.slice(0, 90) || x.host);
-    const list = titles.map((t, i) => `- ${t} (${items[i].host})`).join('\n');
-    const out = await session.prompt(
-      `Sort these browser tabs into at most 8 broad topics in total. Each topic is a label of 1-3 words in Title Case, ` +
-      `like "AI and Agents", "Shopping" or "Personal Finance". Prefer reusing a broad label over inventing a new one; ` +
-      `related tabs must share the exact same label. Reply with every tab, copying its title exactly.\n\n${list}`,
-      { responseConstraint: SCHEMA });
-    const labels = items.map(() => '');
-    for (const { title, topic } of JSON.parse(out).topics) {
-      const i = titles.findIndex((t, j) => t === title && labels[j] === '');
-      if (i >= 0) labels[i] = String(topic).trim().slice(0, 30);
-    }
-    return { labels, raw: out };
+    const list = items.map((x, i) => `${i}: ${x.title.slice(0, 90) || x.host} (${x.host})`).join('\n');
+    const step1 = await session.prompt(
+      `Here are browser tab titles. List at most 8 broad topics that cover them. Each topic is 1-3 words in Title Case, ` +
+      `like "AI and Agents", "Shopping" or "Personal Finance". Prefer broad topics over narrow ones.\n\n${list}`,
+      { responseConstraint: TOPICS_SCHEMA });
+    const topics = [...new Set(JSON.parse(step1).topics.map((t) => String(t).trim().slice(0, 30)).filter(Boolean))];
+    if (!topics.length) throw new Error('Nano returned no topics');
+    const step2 = await session.prompt(
+      `Assign each tab to exactly one of these topics: ${topics.join(', ')}.\n` +
+      `Answer once per tab, in order, as {"i": <tab number>, "topic": <topic>}.\n\n${list}`,
+      { responseConstraint: assignSchema(topics, items.length) });
+    const labels = JSON.parse(step2).tabs.map((x) => x.topic);
+    return { labels: items.map((_, i) => labels[i] || ''), raw: { topics, assignment: JSON.parse(step2) } };
   } finally { session.destroy(); }
 }
 
