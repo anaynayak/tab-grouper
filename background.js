@@ -24,6 +24,27 @@ const colorFor = (d) => {
 
 const urlOf = (t) => t.url || t.pendingUrl || '';
 
+// Topic labels from Gemini Nano via an offscreen page; same label on 2+ tabs makes a group.
+// shortcut: only the first 60 leftover tabs are sent (model context is small), the rest stay in Misc.
+async function nanoGroups(list) {
+  const batch = list.slice(0, 60);
+  if (!(await chrome.offscreen.hasDocument())) {
+    await chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['WORKERS'], justification: 'Run the on-device Gemini Nano model to label tabs by topic' });
+  }
+  try {
+    const r = await chrome.runtime.sendMessage({ type: 'tg-nano', items: batch.map((t) => ({ title: t.title || '', host: domain(urlOf(t)) })) });
+    if (!r || r.error) throw new Error(r?.error || 'no response from offscreen page');
+    const by = new Map();
+    batch.forEach((t, i) => {
+      const k = r.labels[i].toLowerCase();
+      if (k) by.set(k, { name: r.labels[i], tabs: [...(by.get(k)?.tabs || []), t] });
+    });
+    const groups = [], used = new Set();
+    for (const { name, tabs } of by.values()) if (tabs.length > 1) { groups.push([name, tabs]); tabs.forEach((t) => used.add(t.id)); }
+    return { groups, rest: list.filter((t) => !used.has(t.id)) };
+  } finally { await chrome.offscreen.closeDocument().catch(() => {}); }
+}
+
 async function groupTabs(active) {
   const s = await getSettings();
   const ignored = s.ignored.split('\n').map((l) => l.trim().toLowerCase().replace(/^www\./, '')).filter(Boolean);
@@ -86,9 +107,16 @@ async function groupTabs(active) {
   }
   // A lone leftover tab is not worth a group of its own.
   let rest = misc;
-  if (s.cluster && misc.length > 1) {
-    const byId = new Map(tabs.map((t) => [t.id, t]));
-    const found = clusterTabs(misc.map((id) => byId.get(id)), s.clusterThreshold);
+  const byId = new Map(tabs.map((t) => [t.id, t]));
+  if (s.nano && rest.length > 1) {
+    try {
+      const found = await nanoGroups(rest.map((id) => byId.get(id)));
+      for (const [name, ts] of found.groups) await group(ts.map((t) => t.id), '🤖 ' + name);
+      rest = found.rest.map((t) => t.id);
+    } catch (e) { console.error('Gemini Nano unavailable, skipping', e); }
+  }
+  if (s.cluster && rest.length > 1) {
+    const found = clusterTabs(rest.map((id) => byId.get(id)), s.clusterThreshold);
     for (const c of found.clusters) await group(c.tabs.map((t) => t.id), '✨ ' + c.name);
     rest = found.rest.map((t) => t.id);
   }

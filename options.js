@@ -1,4 +1,13 @@
-const els = [...document.querySelectorAll('[id]:not(#status)')];
+const els = [...document.querySelectorAll('[id]:not(#status):not(#nanoMsg):not(#nanoPrep)')];
+
+nanoPrep.addEventListener('click', async () => {
+  nanoPrep.disabled = true;
+  try {
+    await nanoPrepare((p) => (nanoMsg.textContent = `Downloading... ${Math.round(p * 100)}%`));
+    nanoMsg.textContent = 'Model ready.';
+  } catch (e) { nanoMsg.textContent = String(e.message || e); }
+  nanoPrep.disabled = false;
+});
 const val = (e) => (e.type === 'checkbox' ? e.checked : e.type === 'number' ? Math.min(+e.max, Math.max(+e.min, +e.value || +e.min)) : e.value);
 let timer;
 

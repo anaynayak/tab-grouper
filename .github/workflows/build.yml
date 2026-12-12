@@ -14,7 +14,7 @@ jobs:
       - name: Stage extension files
         run: |
           mkdir dist
-          cp -r manifest.json settings.js background.js cluster.js options.js options.html icons dist/
+          cp -r manifest.json settings.js background.js cluster.js options.js options.html nano.js offscreen.html icons dist/
       # Files go in unzipped: the downloaded artifact is itself the extension zip, with manifest.json at its root.
       - uses: actions/upload-artifact@v4
         with:
