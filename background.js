@@ -140,6 +140,8 @@ let busy = false; // double clicks would interleave moves and groups
 chrome.action.onClicked.addListener(async (tab) => {
   if (busy) return;
   busy = true;
+  chrome.action.setBadgeBackgroundColor({ color: '#1a73e8' });
+  chrome.action.setBadgeText({ text: '...' }); // Gemini Nano can take several seconds
   try { await groupTabs(tab); await flash('OK', '#188038'); }
   catch (e) { console.error(e); await flash('ERR', '#d93025'); }
   finally { busy = false; }
