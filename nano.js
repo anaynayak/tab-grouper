@@ -11,7 +11,8 @@ const SCHEMA = {
 // Returns one topic label per item ('' = unassigned). items: [{title, host}].
 // The model echoes each title (small models mix up indexes); labels map back by title, in order for duplicates.
 async function nanoTopics(items) {
-  if (typeof LanguageModel === 'undefined' || (await LanguageModel.availability(LANG)) !== 'available') throw new Error('Gemini Nano is not ready');
+  const state = typeof LanguageModel === 'undefined' ? 'LanguageModel missing in this context' : await LanguageModel.availability(LANG);
+  if (state !== 'available') throw new Error(`Gemini Nano is not ready (${state})`);
   const session = await LanguageModel.create(LANG);
   try {
     const titles = items.map((x) => x.title.slice(0, 90) || x.host);
@@ -26,7 +27,7 @@ async function nanoTopics(items) {
       const i = titles.findIndex((t, j) => t === title && labels[j] === '');
       if (i >= 0) labels[i] = String(topic).trim().slice(0, 30);
     }
-    return labels;
+    return { labels, raw: out };
   } finally { session.destroy(); }
 }
 
@@ -41,7 +42,7 @@ async function nanoPrepare(onProgress) {
 if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage && typeof document !== 'undefined' && location.pathname.endsWith('offscreen.html')) {
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg.type !== 'tg-nano') return;
-    nanoTopics(msg.items).then((labels) => reply({ labels }), (e) => reply({ error: String(e) }));
+    nanoTopics(msg.items).then(reply, (e) => reply({ error: String(e) }));
     return true;
   });
 }

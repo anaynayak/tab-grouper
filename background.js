@@ -1,5 +1,6 @@
 importScripts('settings.js', 'cluster.js');
 
+const LOG = '[tab-grouper]';
 const COLORS = ['blue', 'cyan', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'grey'];
 
 const SLD = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac']);
@@ -34,6 +35,8 @@ async function nanoGroups(list) {
   try {
     const r = await chrome.runtime.sendMessage({ type: 'tg-nano', items: batch.map((t) => ({ title: t.title || '', host: domain(urlOf(t)) })) });
     if (!r || r.error) throw new Error(r?.error || 'no response from offscreen page');
+    console.log(`${LOG} Nano raw reply:`, r.raw);
+    console.table(batch.map((t, i) => ({ label: r.labels[i] || '(none)', title: (t.title || '').slice(0, 70), host: domain(urlOf(t)) })));
     const by = new Map();
     batch.forEach((t, i) => {
       const k = r.labels[i].toLowerCase();
@@ -41,6 +44,7 @@ async function nanoGroups(list) {
     });
     const groups = [], used = new Set();
     for (const { name, tabs } of by.values()) if (tabs.length > 1) { groups.push([name, tabs]); tabs.forEach((t) => used.add(t.id)); }
+    console.log(`${LOG} Nano groups:`, groups.map(([n, ts]) => `${n} (${ts.length})`), `| ${batch.length - used.size} tabs unlabelled or alone`);
     return { groups, rest: list.filter((t) => !used.has(t.id)) };
   } finally { await chrome.offscreen.closeDocument().catch(() => {}); }
 }
@@ -108,12 +112,14 @@ async function groupTabs(active) {
   // A lone leftover tab is not worth a group of its own.
   let rest = misc;
   const byId = new Map(tabs.map((t) => [t.id, t]));
+  console.log(`${LOG} ${tabs.length} tabs, ${misc.length} leftover for Misc | nano=${s.nano} cluster=${s.cluster} useMisc=${s.useMisc} minTabs=${s.minTabs}`);
+  if (!s.nano) console.log(`${LOG} Nano is off: enable it in the extension options.`);
   if (s.nano && rest.length > 1) {
     try {
       const found = await nanoGroups(rest.map((id) => byId.get(id)));
       for (const [name, ts] of found.groups) await group(ts.map((t) => t.id), '🤖 ' + name);
       rest = found.rest.map((t) => t.id);
-    } catch (e) { console.error('Gemini Nano unavailable, skipping', e); }
+    } catch (e) { console.error(`${LOG} Gemini Nano failed, skipping:`, e); }
   }
   if (s.cluster && rest.length > 1) {
     const found = clusterTabs(rest.map((id) => byId.get(id)), s.clusterThreshold);
