@@ -4,22 +4,28 @@ const LANG = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOu
 
 const SCHEMA = {
   type: 'object',
-  properties: { topics: { type: 'array', items: { type: 'object', properties: { i: { type: 'integer' }, topic: { type: 'string' } }, required: ['i', 'topic'] } } },
+  properties: { topics: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, topic: { type: 'string' } }, required: ['title', 'topic'] } } },
   required: ['topics'],
 };
 
 // Returns one topic label per item ('' = unassigned). items: [{title, host}].
+// The model echoes each title (small models mix up indexes); labels map back by title, in order for duplicates.
 async function nanoTopics(items) {
   if (typeof LanguageModel === 'undefined' || (await LanguageModel.availability(LANG)) !== 'available') throw new Error('Gemini Nano is not ready');
   const session = await LanguageModel.create(LANG);
   try {
-    const list = items.map((x, i) => `${i}: ${x.title.slice(0, 90)} (${x.host})`).join('\n');
+    const titles = items.map((x) => x.title.slice(0, 90) || x.host);
+    const list = titles.map((t, i) => `- ${t} (${items[i].host})`).join('\n');
     const out = await session.prompt(
-      `Give each browser tab a short topic label of 1-3 words in Title Case, like "AI Agents" or "Personal Finance". ` +
-      `Use the exact same label for tabs about the same topic. Reply for every index.\n\n${list}`,
+      `Sort these browser tabs into at most 8 broad topics in total. Each topic is a label of 1-3 words in Title Case, ` +
+      `like "AI and Agents", "Shopping" or "Personal Finance". Prefer reusing a broad label over inventing a new one; ` +
+      `related tabs must share the exact same label. Reply with every tab, copying its title exactly.\n\n${list}`,
       { responseConstraint: SCHEMA });
     const labels = items.map(() => '');
-    for (const { i, topic } of JSON.parse(out).topics) if (labels[i] === '') labels[i] = String(topic).trim().slice(0, 30);
+    for (const { title, topic } of JSON.parse(out).topics) {
+      const i = titles.findIndex((t, j) => t === title && labels[j] === '');
+      if (i >= 0) labels[i] = String(topic).trim().slice(0, 30);
+    }
     return labels;
   } finally { session.destroy(); }
 }
