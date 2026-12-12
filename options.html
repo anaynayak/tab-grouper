@@ -41,7 +41,7 @@
 <label class="row"><span>Cluster leftover tabs by topic<small>Groups tabs from different sites that share title and URL words.</small></span><input type="checkbox" id="cluster"></label>
 <label class="row sub"><span>Similarity (0.05 loose - 0.9 strict)</span><input type="number" id="clusterThreshold" min="0.05" max="0.9" step="0.05"></label>
 <label class="row"><span>Label leftover tabs with Gemini Nano<small>On-device AI built into Chrome; nothing leaves your computer. Runs before topic clustering.</small></span><input type="checkbox" id="nano"></label>
-<div class="row sub"><span><small id="nanoMsg">Needs a one-time model download (needs an unmetered connection, ~22 GB free disk).</small></span><button type="button" id="nanoPrep">Prepare model</button></div>
+<div class="row sub"><span><small id="nanoMsg">Checking...</small><small>One-time download on an unmetered connection. Download size varies by Chrome version (see chrome://on-device-internals). Needs 22 GB free disk to start; Chrome removes the model if free space drops below 10 GB.</small></span><button type="button" id="nanoPrep">Prepare model</button></div>
 <label class="row"><span>Colour groups by domain</span><input type="checkbox" id="colorize"></label>
 <label class="row"><span>Collapse groups after grouping</span><input type="checkbox" id="collapse"></label>
 <label class="row sub"><span>Opening a group collapses the others</span><input type="checkbox" id="accordion"></label>
